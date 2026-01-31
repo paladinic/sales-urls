@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Gemini API key</h5>
+        <p class="text-muted small mb-3">
+          Stored in server-side session (filesystem). Cleared when you clear it.
+        </p>
+
+        <div class="mb-3">
+          <label class="form-label">API key</label>
+          <input id="geminiKeyInput" class="form-control" type="password" placeholder="Paste your key">
+        </div>
+
+        <div class="d-flex gap-2">
+          <button id="saveKeyBtn" class="btn btn-primary" type="button">Save key</button>
+          <button id="clearKeyBtn" class="btn btn-outline-secondary" type="button">Clear</button>
+          <span id="keyStatus" class="ms-auto badge text-bg-secondary align-self-center">Checking…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">Run qualification</h5>
+
+        <form method="post" action="{{ url_for('run') }}">
+          <div class="mb-3">
+            <label class="form-label">URLs</label>
+            <textarea class="form-control" name="urls" rows="7"
+              placeholder="One URL per line, or paste from Excel (first column is used).">https://www.pymc-labs.com/
+https://linea-analytics.com/
+https://www.ikea.com/</textarea>
+            <div class="form-text">MVP limit: 25 URLs per run.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Your product/service description</label>
+            <textarea class="form-control" name="product_desc" rows="5"
+              placeholder="What do you sell, who is it for, what problem does it solve?">we sell ai agents for analytics professionals</textarea>
+          </div>
+
+          <button id="runBtn" class="btn btn-success" type="submit" disabled>Run</button>
+          <div id="runHint" class="text-muted small mt-2">
+            Set your API key to enable running.
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  async function fetchHasKey() {
+    const r = await fetch("/api/has_gemini_key");
+    return await r.json();
+  }
+
+  async function refreshKeyStatus() {
+    const j = await fetchHasKey();
+    const el = document.getElementById("keyStatus");
+    if (j.has_key) {
+      el.className = "ms-auto badge text-bg-success align-self-center";
+      el.textContent = "Key set";
+    } else {
+      el.className = "ms-auto badge text-bg-secondary align-self-center";
+      el.textContent = "No key";
+    }
+  }
+
+  async function refreshRunGate() {
+    const j = await fetchHasKey();
+    const btn = document.getElementById("runBtn");
+    const hint = document.getElementById("runHint");
+
+    if (j.has_key) {
+      btn.disabled = false;
+      hint.style.display = "none";
+    } else {
+      btn.disabled = true;
+      hint.style.display = "block";
+    }
+  }
+
+  document.getElementById("saveKeyBtn").addEventListener("click", async () => {
+    const apiKey = (document.getElementById("geminiKeyInput").value || "").trim();
+    const r = await fetch("/api/set_gemini_key", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: apiKey })
+    });
+
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+
+    if (!r.ok || !j || !j.ok) {
+      alert((j && j.error) ? j.error : "Failed to save key");
+    }
+
+    await refreshKeyStatus();
+    await refreshRunGate();
+  });
+
+  document.getElementById("clearKeyBtn").addEventListener("click", async () => {
+    await fetch("/api/clear_gemini_key", { method: "POST" });
+    document.getElementById("geminiKeyInput").value = "";
+    await refreshKeyStatus();
+    await refreshRunGate();
+  });
+
+  refreshKeyStatus();
+  refreshRunGate();
+</script>
+
+{% endblock %}

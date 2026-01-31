@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+  <div>
+    <h4 class="mb-1">Results</h4>
+    <div class="text-muted small">Job: {{ job_id }}</div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('index') }}">New run</a>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="fw-semibold mb-2">Product/service description</div>
+    <div class="text-muted" style="white-space: pre-wrap;">{{ product_desc }}</div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th style="min-width: 260px;">URL</th>
+            <th>Score</th>
+            <th>Confidence</th>
+            <th>Summary</th>
+            <th>Notes</th>
+            <th>Signals</th>
+            <th>Red flags</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+            {% set g = r.gemini %}
+            <tr>
+              <td>
+                <div class="fw-semibold">
+                  <a href="{{ r.url }}" target="_blank" rel="noreferrer">{{ r.url }}</a>
+                </div>
+                <div class="text-muted small">
+                  {% if r.title %}{{ r.title }}{% endif %}
+                  {% if r.extract_error %}<span class="text-danger"> | {{ r.extract_error }}</span>{% endif %}
+                </div>
+                <div class="text-muted small">Extracted: {{ r.extracted_chars }} chars</div>
+              </td>
+
+              <td class="fw-semibold">
+                {% if r.final_score is not none %}
+                  {{ r.final_score }}
+                {% else %}
+                  <span class="text-muted">NA</span>
+                {% endif %}
+              </td>
+
+              <td>
+                {% if g and g.confidence is not none %}
+                  {{ "%.2f"|format(g.confidence) }}
+                {% else %}
+                  <span class="text-muted">NA</span>
+                {% endif %}
+              </td>
+
+              <td style="min-width: 220px;">
+                {% if g and g.summary %}{{ g.summary }}{% else %}<span class="text-muted">NA</span>{% endif %}
+              </td>
+
+              <td style="min-width: 220px;">
+                {% if g and g.notes %}{{ g.notes }}{% else %}<span class="text-muted">NA</span>{% endif %}
+                {% if r.gemini_error %}
+                  <div class="text-danger small mt-1">{{ r.gemini_error }}</div>
+                {% endif %}
+              </td>
+
+              <td style="min-width: 220px;">
+                {% if g and g.fit and g.fit.intent_signals %}
+                  <ul class="mb-0 small">
+                    {% for s in g.fit.intent_signals %}
+                      <li>{{ s }}</li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <span class="text-muted">NA</span>
+                {% endif %}
+              </td>
+
+              <td style="min-width: 220px;">
+                {% if g and g.fit and g.fit.red_flags %}
+                  <ul class="mb-0 small">
+                    {% for s in g.fit.red_flags %}
+                      <li>{{ s }}</li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <span class="text-muted">NA</span>
+                {% endif %}
+              </td>
+
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="text-muted small">
+      Tip: for the next iteration, add CSV export and caching of extracted text to reduce costs.
+    </div>
+  </div>
+</div>
+
+{% endblock %}
